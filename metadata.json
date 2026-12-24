@@ -1,0 +1,6 @@
+{
+  "name": "VoiceCraft",
+  "description": "Professional voice generation, video transcription, speaker detection, audio separation, and voice transformation studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

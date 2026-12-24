@@ -1,0 +1,14 @@
+{
+  "projects": [],
+  "assets": [],
+  "history": [],
+  "settings": {
+    "defaultFormat": "mp3",
+    "defaultVoiceId": "kore",
+    "defaultLanguage": "en-US",
+    "autoTranscribeOnUpload": true,
+    "autoExtractSpeakers": true,
+    "waveformBars": 100
+  },
+  "downloadCount": 0
+}
