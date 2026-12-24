@@ -49,6 +49,11 @@ import {
   buildSrtTranscript,
   buildTxtTranscript,
 } from './server/transcriptExport.ts';
+import {
+  getSupabaseConfigStatus,
+  requireSupabaseAuth,
+} from './server/supabase.ts';
+import { runDiagnostics } from './server/diagnostics.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -145,11 +150,33 @@ app.get('/api/state', (_req, res) => {
 });
 
 app.get('/api/health', (_req, res) => {
+  const supabase = getSupabaseConfigStatus();
   res.json({
     ok: true,
     ttsConfigured: Boolean(process.env.GEMINI_API_KEY),
     ffmpegAvailable: true,
+    supabaseConfigured: supabase.configured,
   });
+});
+
+app.get('/api/auth/me', requireSupabaseAuth({ auth: 'user' }), (_req, res) => {
+  const ctx = (res.locals as { supabaseCtx?: { userClaims?: unknown; auth?: unknown } }).supabaseCtx;
+  res.json({
+    ok: true,
+    user: ctx?.userClaims ?? null,
+    auth: ctx?.auth ?? null,
+  });
+});
+
+app.get('/api/diagnostics', async (_req, res) => {
+  try {
+    const report = await runDiagnostics();
+    res.json(report);
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Unable to run connection diagnostics.',
+    });
+  }
 });
 
 app.patch('/api/settings', (req, res) => {

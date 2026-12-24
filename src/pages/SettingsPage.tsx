@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Save, Trash2 } from 'lucide-react';
+import { Activity, AlertCircle, CheckCircle2, Info, Loader2, Save, Trash2 } from 'lucide-react';
 import {
   LANGUAGE_OPTIONS,
   VOICE_OPTIONS,
   type AudioFormat,
+  type DiagnosticOutcome,
+  type DiagnosticsReport,
   type StudioState,
   type UserSettings,
 } from '../types.ts';
-import { clearAllData, updateSettings } from '../api.ts';
+import { clearAllData, fetchDiagnostics, updateSettings } from '../api.ts';
 
 interface SettingsPageProps {
   settings: UserSettings;
@@ -25,6 +27,57 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [draft, setDraft] = useState<UserSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null);
+  const [checkingDiag, setCheckingDiag] = useState(false);
+
+  const handleRunDiagnostics = async () => {
+    setCheckingDiag(true);
+    try {
+      const report = await fetchDiagnostics();
+      setDiagnostics(report);
+    } catch (err) {
+      onToast(
+        'error',
+        'Diagnostic failed',
+        err instanceof Error ? err.message : 'Could not run connection checks.'
+      );
+    } finally {
+      setCheckingDiag(false);
+    }
+  };
+
+  const renderOutcome = (outcome: DiagnosticOutcome) => {
+    if (outcome === 'pass') {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          Pass
+        </span>
+      );
+    }
+    if (outcome === 'fail') {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-400">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          Fail
+        </span>
+      );
+    }
+    if (outcome === 'not_configured') {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
+          <Info className="w-3.5 h-3.5 shrink-0" />
+          Not set
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-300">
+        <Info className="w-3.5 h-3.5 shrink-0" />
+        Info
+      </span>
+    );
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -205,6 +258,107 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <p className="text-sm text-slate-400 leading-relaxed">
           VoiceCraft processes speech synthesis, multi-speaker transcription, and voice re-synthesis through server-side Gemini audio models, paired with FFmpeg DSP for real video audio extraction, waveform analysis, format conversion (MP3 &amp; WAV), noise reduction, stereo vocal cancellation, and pitch/speed shaping.
         </p>
+      </section>
+
+      {/* Secure Connection Diagnostics */}
+      <section className="studio-surface rounded-xl p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-white">Connection Diagnostics</h2>
+            <p className="text-sm text-slate-400 mt-1">
+              Runs server-side configuration checks and live API reachability tests without exposing any secret keys.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={checkingDiag}
+            onClick={() => void handleRunDiagnostics()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-50 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+          >
+            {checkingDiag ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Testing…
+              </>
+            ) : (
+              <>
+                <Activity className="w-4 h-4" />
+                Run Connection Test
+              </>
+            )}
+          </button>
+        </div>
+
+        {diagnostics && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-t border-slate-800/80 pt-4">
+              <span>
+                Active storage: <span className="text-slate-200">{diagnostics.storageSummary.activeBackend}</span>
+              </span>
+              <span className="font-mono tabular-nums">
+                Checked {new Date(diagnostics.checkedAt).toLocaleTimeString()}
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-800/80 border border-slate-800/80 rounded-lg overflow-hidden bg-[#07090F]">
+              {diagnostics.items.map((item) => (
+                <div key={item.id} className="p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-white">{item.label}</h3>
+                    {typeof item.latencyMs === 'number' && (
+                      <span className="text-xs font-mono tabular-nums text-slate-500">
+                        {item.latencyMs} ms
+                      </span>
+                    )}
+                  </div>
+
+                  {item.envVars.length > 0 && (
+                    <p className="text-xs font-mono text-slate-500 break-words">
+                      Env vars: {item.envVars.join(' · ')}
+                    </p>
+                  )}
+
+                  <div className="grid sm:grid-cols-2 gap-3 text-xs pt-1">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-slate-400">
+                        <span>Configuration</span>
+                        {renderOutcome(item.configStatus)}
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">{item.configMessage}</p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-slate-400">
+                        <span>Live Test</span>
+                        {renderOutcome(item.liveTestStatus)}
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">{item.liveTestMessage}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-2 space-y-2 text-xs text-slate-400">
+              <p>
+                Supabase tables currently queried:{' '}
+                <span className="text-slate-200">
+                  {diagnostics.storageSummary.supabaseTablesUsed.length > 0
+                    ? diagnostics.storageSummary.supabaseTablesUsed.join(', ')
+                    : 'None (data is currently stored locally in data/db.json)'}
+                </span>
+              </p>
+              <p>
+                Supabase storage buckets currently used:{' '}
+                <span className="text-slate-200">
+                  {diagnostics.storageSummary.supabaseBucketsUsed.length > 0
+                    ? diagnostics.storageSummary.supabaseBucketsUsed.join(', ')
+                    : 'None (media is currently stored locally in data/uploads/ and data/media/)'}
+                </span>
+              </p>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Storage Reset */}

@@ -349,3 +349,33 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
+
+export type DiagnosticOutcome = 'pass' | 'fail' | 'not_configured' | 'info';
+
+export interface DiagnosticItem {
+  id: string;
+  label: string;
+  category: 'api' | 'database' | 'media' | 'storage' | 'deployment';
+  envVars: string[];
+  configStatus: DiagnosticOutcome;
+  configMessage: string;
+  liveTestStatus: DiagnosticOutcome;
+  liveTestMessage: string;
+  latencyMs?: number;
+}
+
+export interface DiagnosticsReport {
+  checkedAt: string;
+  overallStatus: 'ok' | 'partial' | 'issues';
+  items: DiagnosticItem[];
+  storageSummary: {
+    activeBackend: string;
+    supabaseTablesUsed: string[];
+    supabaseBucketsUsed: string[];
+  };
+  vercelRequiredEnvVars: Array<{
+    name: string;
+    required: boolean;
+    purpose: string;
+  }>;
+}

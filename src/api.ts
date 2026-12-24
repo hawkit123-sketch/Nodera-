@@ -174,3 +174,8 @@ export async function clearAllData(): Promise<{ state: StudioState }> {
   const res = await fetch('/api/storage/clear', { method: 'POST' });
   return parseJson(res);
 }
+
+export async function fetchDiagnostics(): Promise<import('./types.ts').DiagnosticsReport> {
+  const res = await fetch('/api/diagnostics');
+  return parseJson(res);
+}
